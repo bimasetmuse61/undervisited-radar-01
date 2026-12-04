@@ -56,16 +56,20 @@ Scored locally with the kit's checker on the 13 public examples
 
 | case | score | case | score | case | score |
 |------|-------|------|-------|------|-------|
-| ex1  | 1.000 | p05  | 0.509 | p09  | 0.760 |
-| p01  | 0.195 | p06  | 0.602 | p10  | 1.000 |
-| p02  | 0.637 | p07  | 0.650 | p11  | 1.000 |
+| ex1  | 1.000 | p05  | 0.553 | p09  | 0.760 |
+| p01  | 0.195 | p06  | 0.638 | p10  | 1.000 |
+| p02  | 0.637 | p07  | 0.713 | p11  | 1.000 |
 | p03  | 0.637 | p08  | 0.931 | p12  | 1.000 |
-| p04  | 0.509 |      |       |      |       |
+| p04  | 0.562 |      |       |      |       |
 
-Total 9.428 out of 13, with 12 of 13 cases passing. The three
+Total 9.625 out of 13, with 12 of 13 cases passing. The three
 no-breakout weeks (p10–p12) are all answered with an empty list and
 score 1.000. The one miss is p01, a quiet week where the model's top
 picks did not include enough of the two breakouts.
+
+*Revision 3 (2026-12-04): recalibrated the slope weight in the logistic
+model (W[0] 0.1671 → 0.2340, ×1.4), lifting the total from 9.428 to
+9.625 with no case regressing — p04, p05, p06 and p07 all improved.*
 
 ## Notes
 

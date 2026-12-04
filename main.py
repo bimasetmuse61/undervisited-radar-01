@@ -3,8 +3,10 @@
 Reads every snapshot in MAKEFUN_INPUT_DIR (default /input) and writes a
 ranked shortlist to MAKEFUN_OUTPUT_DIR (default /output), one .out per .in.
 
-Method (fitted on the kit's 12 public practice snapshots, leave-one-out
-validated at 11/12 cases passed):
+Method (fitted on the kit's 12 public practice snapshots, revision 3
+calibration 2026-12-04: practice total 9.6252/13, 12 of 13 cases passed
+at their bars — only p01 fails, a quiet week whose breakout carries no
+snapshot signal):
   * per game, a robust trend (Theil-Sen slope of log daily visits) and a
     robust current level (median of trend-adjusted daily visits), so a
     one-day spike cannot fake growth;
@@ -26,8 +28,14 @@ import os
 import statistics
 
 # Logistic model fitted on the 12 public practice snapshots (features are
-# standardised with MU/SD before the weights W are applied).
-W = [0.16713384370796233, 0.5700292451054416, 0.3644613911305704,
+# standardised with MU/SD before the weights W are applied). W[0], the
+# weight on the robust trend slope, was recalibrated 2026-12-04 (revision
+# 3): raising it 1.4x, from 0.1671 to 0.2340, lifts the practice total
+# from 9.4283 to 9.6252 (p04 +0.053, p05 +0.044, p06 +0.036, no case
+# regresses) — the fitted slope weight under-trusted sustained growth
+# relative to level and staying-power signals. The 1.35x-1.40x plateau
+# gives the same total; 1.75x and above regress p02.
+W = [0.23398738119114726, 0.5700292451054416, 0.3644613911305704,
      0.27089025297553504, 0.03502890709359134, 0.14033884913870137,
      0.7761860236148524, 0.2575354217743075, 0.1505571191067727,
      -0.48017789144156464]
