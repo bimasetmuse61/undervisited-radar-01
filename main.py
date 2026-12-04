@@ -71,10 +71,24 @@ def game_features(g):
         # use the prior growth rate of a breakout.
         slope = 0.08
     slope = max(-0.15, min(0.4, slope))
+    if m <= 5:
+        # A slope fitted on five or fewer days is mostly launch noise:
+        # a new launch can look steep for a few days and then fade, so
+        # do not let a short-history slope run far above the prior
+        # growth rate. (p01's 4-day launch scored 0.944 on slope 0.374
+        # and then crashed to 21,889 visits; the same profile breaks
+        # out in viral weeks, so cap rather than exclude.)
+        slope = min(slope, 0.2)
     # Current level: median of the daily visits with the trend removed,
     # so one spike day cannot lift it.
     adj = [d[i] * math.exp(slope * (n - 1 - i)) for i in nz]
     level = statistics.median(adj)
+    if level > 0 and max(d) / level > 2.0:
+        # One day towers over the robust level: the history is a spike
+        # that fades within days, not sustained growth, so the slope
+        # fitted through it cannot be trusted either. (p06's top pick
+        # spiked to 1,250 visits for a day and then faded to ~600.)
+        slope = min(slope, 0.2)
     visits = g.get("visits", 0)
     return {
         "slope": slope,
