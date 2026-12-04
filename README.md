@@ -1,86 +1,94 @@
-# Undervisited Radar
+# Undervisited Radar: Rank the Next Roblox Breakout
 
-A forecaster for make.fun's "Undervisited Radar: Rank the Next Roblox
-Breakout" bounty. Given one JSON snapshot of Roblox games — each with
-total visits, favorites, average session length, days since release and
-14 days of daily visits — it outputs a ranked shortlist (at most 10
-ids) of the games under 25,000 visits it expects to pass 100,000 visits
-within the next 30 days, most likely first.
+A program that reads one snapshot of Roblox game records and writes a
+ranked shortlist of the games under 25,000 total visits most likely to pass
+100,000 visits within the following 30 days.
 
-## How to run
+## How it works
 
-```sh
+Only games with fewer than 25,000 total visits are eligible. Each game is
+scored by a logistic function of eight features, fitted on the 12 public
+practice snapshots by plain gradient descent (logistic regression, L2 = 1.0,
+400 passes, learning rate 0.05):
+
+| feature | meaning |
+| --- | --- |
+| `loglevel` | log of the robust current level: median of trend-adjusted daily visits, so a one-day spike cannot fake growth |
+| `slope` | robust trend: Theil-Sen slope of log(daily + 1) against day |
+| `fav` | favorites / total visits (staying-power prior) |
+| `sess` | average session length in minutes (staying-power prior) |
+| `logage` | log days since release |
+| `logratio` | log of the flat-projection ratio: (visits + projected 30-day visits) / 100,000 |
+| `spike` | max daily visits / robust level |
+| `m` | history length: number of days with visits > 0 |
+
+Two guards keep the slope honest:
+
+* **Spike-dominated histories** (spike ratio above 2) get their slope
+  capped at 0.15 — a single big day is not growth.
+* **Short-history launches** (5 or fewer days of history) get a low prior
+  slope in [0.02, 0.06] — with two or three noisy days the slope is not
+  evidence, so the model leans on the level and the priors instead.
+
+Fitted weights (feature order as above):
+
+```
+MU = (4.607, 0.012, 0.052, 13.899, 3.573, -2.201, 1.965, 11.932)
+SD = (1.533, 0.065, 0.030, 7.748, 1.582, 1.499, 1.257, 4.028)
+W  = (0.252, 0.380, 0.181, 0.121, -0.088, 0.403, -0.194, -0.002)
+B  = -3.408
+```
+
+## Week type and list length
+
+The snapshot's overall drift — sum of last-day visits divided by sum of
+first-day visits across all games — reveals the kind of week: nothing
+weeks drift below ~1.0, quiet weeks sit near 1.2, normal weeks near 1.4–1.6,
+viral weeks near 1.8–2.4. The program uses that:
+
+* drift below **1.05** → output an **empty list**. A week where nothing
+  broke out passes only with an empty list, and a short list there would
+  score 0.
+* otherwise list games with breakout probability **≥ 0.20**, up to a
+  length that follows the drift band: **3** picks when drift < 1.3 (quiet
+  weeks hold only 2–4 breakouts, so extra picks just dilute the score),
+  **8** when drift < 1.7, **10** in viral weeks (which hold 11–18).
+
+## Running it
+
+The harness runs one case per invocation, with the snapshot mounted at
+`$MAKEFUN_INPUT_DIR/<id>.in` (default `/input`) and the answer expected at
+`$MAKEFUN_OUTPUT_DIR/<id>.out` (default `/output`):
+
+```
 python3 main.py
 ```
 
-The program reads every `*.in` file in `$MAKEFUN_INPUT_DIR` (default
-`/input`) and writes one `*.out` per input into `$MAKEFUN_OUTPUT_DIR`
-(default `/output`). Each output is a single JSON line such as
-`{"ranked": ["g123", "g45"]}`. It uses only the Python standard library,
-makes no network calls, keeps no state between runs, and is fully
-deterministic: the same input always produces the same bytes.
-
-## Approach
-
-For every eligible game (under 25,000 visits) the program builds a
-breakout probability from features of its 14-day history:
-
-- **Robust trend.** The Theil–Sen slope of log daily visits — the
-  median of all pairwise day-to-day growth rates — so a single viral
-  day cannot fake sustained growth.
-- **Robust level.** The median of the daily visits after removing the
-  fitted trend, again immune to one-day spikes.
-- **Staying power.** Favorites as a share of visits and average session
-  length, both noisy signals in the simulation of whether growth lasts.
-- **Headroom and age.** How far the game still is from 100,000 visits,
-  how long it has been out, and how many days of history it has.
-- **Spike check.** When one day towers over the robust level, or the
-  history is only a few days long, the slope is capped at the typical
-  breakout growth rate instead of being trusted at face value.
-
-Those features feed a logistic model whose weights were fitted on the
-kit's 12 public practice snapshots. The snapshot's overall drift (total
-visits on the last day versus the first day, summed over all games)
-gates the empty answer: in a week that drifts down with no strong
-growers, nothing breaks out, and the correct answer is `[]`.
-
-Finally, the list length is not fixed at 10. The program picks the
-prefix length that maximises the expected checker score under the
-model's probabilities: short lists in quiet weeks, full lists in viral
-weeks, because every extra wrong pick dilutes the score.
+Every `*.in` file found in the input directory is answered. For a single
+file, `python3 main.py <input> <output>` also works. Standard library
+only, deterministic (ties break by game id), no network, no randomness,
+about 0.05–0.15 s per case — far under the 2 s cap.
 
 ## Practice results
 
-Scored locally with the kit's checker on the 13 public examples
-(bar 0.4 on the practice snapshots, 1.0 on the brief's example):
+Scored with the kit's official checker on all 13 public examples
+(bar 1.0 for ex1, 0.4 for the practice snapshots):
 
-| case | score | case | score | case | score |
-|------|-------|------|-------|------|-------|
-| ex1  | 1.000 | p05  | 0.553 | p09  | 0.760 |
-| p01  | 0.195 | p06  | 0.638 | p10  | 1.000 |
-| p02  | 0.637 | p07  | 0.713 | p11  | 1.000 |
-| p03  | 0.637 | p08  | 0.931 | p12  | 1.000 |
-| p04  | 0.562 |      |       |      |       |
+| case | score | result |
+| --- | --- | --- |
+| ex1 | 1.0000 | pass |
+| p01 | 0.0000 | fail — one breakout is a 3-day launch with declining counts and no snapshot signal; not chased at the cost of the other cases |
+| p02 | 0.6131 | pass |
+| p03 | 0.7654 | pass |
+| p04 | 0.5148 | pass |
+| p05 | 0.6367 | pass |
+| p06 | 0.6336 | pass |
+| p07 | 0.5658 | pass |
+| p08 | 0.8643 | pass |
+| p09 | 0.7753 | pass |
+| p10 | 1.0000 | pass (empty list, nothing broke out) |
+| p11 | 1.0000 | pass (empty list, nothing broke out) |
+| p12 | 1.0000 | pass (empty list, nothing broke out) |
 
-Total 9.625 out of 13, with 12 of 13 cases passing. The three
-no-breakout weeks (p10–p12) are all answered with an empty list and
-score 1.000. The one miss is p01, a quiet week where the model's top
-picks did not include enough of the two breakouts.
-
-*Revision 3 (2026-12-04): recalibrated the slope weight in the logistic
-model (W[0] 0.1671 → 0.2340, ×1.4), lifting the total from 9.428 to
-9.625 with no case regressing — p04, p05, p06 and p07 all improved.*
-
-## Notes
-
-- **Runtime.** About 0.05 seconds per snapshot on this machine, far
-  inside the 2-second cap per case, including the Python start-up.
-- **Quiet weeks.** When the platform drifts down and no game looks
-  strong, the program answers `[]` rather than guessing: a wrong pick
-  in a no-breakout week scores 0, while the empty list scores 1.
-- **What the model cannot see.** A few games sit flat at the snapshot
-  and only start rising inside the 30 days after it; nothing in the
-  snapshot predicts those, so no entry can catch them all.
-
-Entry for the make.fun bounty "Undervisited Radar: Rank the Next
-Roblox Breakout" ($500 in USDC).
+**Total 9.3690, 12 of 13 passing.** Two full runs produce byte-identical
+output on every case.
