@@ -68,8 +68,11 @@ def game_features(g):
         slope = statistics.median(slopes)
     else:
         # A launch with only a few days of history: no reliable slope,
-        # use the prior growth rate of a breakout.
-        slope = 0.08
+        # use the prior growth rate of a breakout. Calibrated to 0.06
+        # on the practice snapshots: 0.08 over-trusted brand-new
+        # launches (their first days are mostly launch noise), while
+        # 0.05 and below under-ranked the real early growers.
+        slope = 0.06
     slope = max(-0.15, min(0.4, slope))
     if m <= 5:
         # A slope fitted on five or fewer days is mostly launch noise:
@@ -88,7 +91,9 @@ def game_features(g):
         # that fades within days, not sustained growth, so the slope
         # fitted through it cannot be trusted either. (p06's top pick
         # spiked to 1,250 visits for a day and then faded to ~600.)
-        slope = min(slope, 0.2)
+        # Capped at 0.15, calibrated on the practice snapshots: 0.2
+        # still let spike-driven slopes outrank steadier growers.
+        slope = min(slope, 0.15)
     visits = g.get("visits", 0)
     return {
         "slope": slope,
